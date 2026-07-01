@@ -103,6 +103,7 @@ Optional:
 ```bash
 EXA_API_KEY=
 OPENAI_MODEL=gpt-4.1-mini
+APP_BASE_PATH=
 ```
 
 Local backend defaults:
@@ -110,6 +111,12 @@ Local backend defaults:
 ```bash
 API_PORT=8787
 VITE_API_BASE_URL=http://localhost:8787
+```
+
+If you later route the app through `public-apps`, set:
+
+```bash
+APP_BASE_PATH=/expert
 ```
 
 For production on Zo Computer, leave `VITE_API_BASE_URL` empty so the frontend
@@ -161,6 +168,7 @@ The deploy script:
 - checks that `.env` exists
 - installs dependencies with `npm ci`
 - clears `VITE_API_BASE_URL` for same-origin production calls
+- passes through `APP_BASE_PATH` when the app is mounted behind a gateway
 - builds the frontend
 - starts the Express server
 

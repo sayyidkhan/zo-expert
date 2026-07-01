@@ -20,6 +20,23 @@ const port = Number(process.env.PORT || process.env.API_PORT || 8787);
 const model = process.env.OPENAI_MODEL ?? "gpt-4.1-mini";
 const distPath = path.resolve(process.cwd(), "dist");
 
+function normalizeBasePath(value: string | undefined) {
+  const raw = value?.trim();
+  if (!raw || raw === "/") return "";
+  const withLeadingSlash = raw.startsWith("/") ? raw : `/${raw}`;
+  return withLeadingSlash.replace(/\/+$/, "");
+}
+
+function withBasePath(basePath: string, routePath: string) {
+  return basePath ? `${basePath}${routePath}` : routePath;
+}
+
+function escapeRegex(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+const appBasePath = normalizeBasePath(process.env.APP_BASE_PATH);
+
 app.use(cors());
 app.use(express.json({ limit: "2mb" }));
 
@@ -27,7 +44,7 @@ const openai = process.env.OPENAI_API_KEY
   ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
   : null;
 
-app.get("/api/health", (_req, res) => {
+app.get(withBasePath(appBasePath, "/api/health"), (_req, res) => {
   res.json({
     ok: true,
     openaiConfigured: Boolean(process.env.OPENAI_API_KEY),
@@ -35,11 +52,11 @@ app.get("/api/health", (_req, res) => {
   });
 });
 
-app.get("/api/demo/seed", (_req, res) => {
+app.get(withBasePath(appBasePath, "/api/demo/seed"), (_req, res) => {
   res.json(demoSeed);
 });
 
-app.post("/api/owner-profile/build", async (req, res) => {
+app.post(withBasePath(appBasePath, "/api/owner-profile/build"), async (req, res) => {
   const business = normalizeBusinessProfile(req.body as BusinessProfile);
 
   const fallback: OwnerProfileResponse = {
@@ -86,7 +103,7 @@ app.post("/api/owner-profile/build", async (req, res) => {
   }
 });
 
-app.post("/api/consult", async (req, res) => {
+app.post(withBasePath(appBasePath, "/api/consult"), async (req, res) => {
   const request = req.body as ConsultRequest;
   const business = normalizeBusinessProfile(request.knowledgeBase ?? demoSeed.business);
   const fallback = buildFallbackConsultation(request.question, business);
@@ -130,7 +147,7 @@ app.post("/api/consult", async (req, res) => {
   }
 });
 
-app.post("/api/escalation/check", (req, res) => {
+app.post(withBasePath(appBasePath, "/api/escalation/check"), (req, res) => {
   const request = req.body as ConsultRequest;
   const business = normalizeBusinessProfile(request.knowledgeBase ?? demoSeed.business);
   const result = buildFallbackConsultation(request.question, business);
@@ -146,7 +163,7 @@ app.post("/api/escalation/check", (req, res) => {
   });
 });
 
-app.post("/api/brief/generate", async (req, res) => {
+app.post(withBasePath(appBasePath, "/api/brief/generate"), async (req, res) => {
   const { consultations = [] } = req.body as BriefRequest;
   const fallback = buildFallbackBrief(consultations);
 
@@ -180,21 +197,32 @@ app.post("/api/brief/generate", async (req, res) => {
   }
 });
 
-app.post("/api/enrich", (_req, res) => {
+app.post(withBasePath(appBasePath, "/api/enrich"), (_req, res) => {
   res.json({
     status: "skipped",
     reason: "Exa enrichment is optional for Zo Expert and not required for the core consultation demo."
   });
 });
 
-app.use(express.static(distPath));
+if (appBasePath) {
+  app.get("/", (_req, res) => {
+    res.redirect(appBasePath);
+  });
+}
 
-app.get(/^\/(?!api(?:\/|$)).*/, (_req, res) => {
-  res.sendFile(path.join(distPath, "index.html"));
-});
+app.use(appBasePath || "/", express.static(distPath));
+
+app.get(
+  appBasePath
+    ? new RegExp(`^${escapeRegex(appBasePath)}(?:/(?!api(?:/|$)).*)?$`)
+    : /^\/(?!api(?:\/|$)).*/,
+  (_req, res) => {
+    res.sendFile(path.join(distPath, "index.html"));
+  }
+);
 
 app.listen(port, () => {
-  console.log(`Zo Expert running on http://localhost:${port}`);
+  console.log(`Zo Expert running on http://localhost:${port}${appBasePath || ""}`);
 });
 
 function buildFallbackConsultation(question: string | undefined, business: BusinessProfile): ConsultationResult {

@@ -9,7 +9,21 @@ import type {
   OwnerProfileResponse
 } from "../types/api";
 
-const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL || "";
+function normalizeBaseUrl(value: string | undefined): string {
+  const raw = value?.trim();
+  if (!raw || raw === "/") {
+    return "";
+  }
+  return raw.replace(/\/+$/, "");
+}
+
+function joinBaseUrl(baseUrl: string, path: string): string {
+  return baseUrl ? `${baseUrl}${path}` : path;
+}
+
+const configuredApiBaseUrl = normalizeBaseUrl(
+  import.meta.env.VITE_API_BASE_URL || import.meta.env.BASE_URL
+);
 const browserHost =
   typeof window === "undefined" ? "" : window.location.hostname;
 const isLanBrowser =
@@ -20,7 +34,7 @@ const apiBaseUrl =
     : configuredApiBaseUrl;
 
 async function requestJson<T>(path: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(`${apiBaseUrl}${path}`, {
+  const response = await fetch(joinBaseUrl(apiBaseUrl, path), {
     headers: {
       "Content-Type": "application/json",
       ...options?.headers
