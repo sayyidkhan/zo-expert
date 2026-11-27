@@ -17,10 +17,11 @@ if [ ! -f .env ]; then
   exit 1
 fi
 
-npm ci
+npm ci --include=dev
 export APP_BASE_PATH="${APP_BASE_PATH:-}"
 export VITE_API_BASE_URL="${VITE_API_BASE_URL:-}"
 npm run build
+npm run deps:runtime
 
 if [ "${ZO_SYNC_ONLY:-0}" = "1" ]; then
   echo "Zo Expert sync/build complete."

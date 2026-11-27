@@ -233,3 +233,7 @@ Set the GitHub homepage only after the public Zo Hosting URL is enabled:
 ```bash
 gh repo edit sayyidkhan/zo-expert --homepage https://<public-zo-expert-url>
 ```
+
+## Keeping the live installation small
+
+The live installation keeps production dependencies only. `tsx` is a runtime dependency because `npm run start` uses it; do not remove it or its `esbuild` dependency. Build and browser-testing tools can be restored with `npm ci --include=dev` before development, typechecking or rebuilding. After a successful build, run `npm run deps:runtime` to remove development tools again. Keep `dist/`, source files and `.env`; the running service needs them. The deployment helper performs this install/build/prune sequence automatically. Restart only this app through Zo service management when needed.
